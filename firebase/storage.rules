@@ -1,0 +1,61 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    
+    // Helper functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return request.auth.uid == userId;
+    }
+    
+    function isValidImageSize() {
+      return request.resource.size < 5 * 1024 * 1024; // 5MB
+    }
+    
+    function isValidFileSize() {
+      return request.resource.size < 10 * 1024 * 1024; // 10MB
+    }
+    
+    function isImage() {
+      return request.resource.contentType.matches('image/.*');
+    }
+    
+    // User profile pictures
+    match /users/{userId}/profile/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() 
+                   && isOwner(userId) 
+                   && isValidImageSize()
+                   && isImage();
+    }
+    
+    // User documents/files
+    match /users/{userId}/documents/{fileName} {
+      allow read: if isSignedIn() && isOwner(userId);
+      allow write: if isSignedIn() 
+                   && isOwner(userId) 
+                   && isValidFileSize();
+    }
+    
+    // Study room attachments
+    match /study_rooms/{roomId}/attachments/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && isValidFileSize();
+    }
+    
+    // Study room recordings
+    match /study_rooms/{roomId}/recordings/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && isValidFileSize();
+    }
+    
+    // Achievement badges/icons (read-only for users)
+    match /achievements/{fileName} {
+      allow read: if true; // Public read
+      allow write: if false; // Only admin can write
+    }
+  }
+}
